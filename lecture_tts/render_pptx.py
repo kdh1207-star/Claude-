@@ -146,10 +146,13 @@ def build_steps(part, imgs, words):
         for line, cap, cues in SC.S.get(n, []):
             if line:
                 lines = lines + [line]
-            rcues, miss = [], []
+            rcues, miss, at = [], [], 0
             for trig, tgt, label in cues:
-                if trig not in cap:
-                    miss.append(f'자막에 없음: {trig}')
+                j = cap.find(trig, at)
+                if j < 0:
+                    miss.append(f'자막에 없거나 순서가 다름: {trig}')
+                else:
+                    at = j + 1
                 spec, ms = resolve_targets(ws, tgt)
                 miss += ms
                 if spec:
