@@ -1,6 +1,6 @@
 # 애니메이션 장면 HTML: 계산 단계별 등장, 초점 링(시선 유도), 카라오케 자막, 장면 전환
 import re, json, html as _h
-from base import CSS
+from style import CSS
 
 EXTRA_CSS = """
 .Lw{position:relative;width:var(--lw,800px);flex:none}
@@ -97,6 +97,9 @@ function resolve(spec){
   const tb=root.querySelectorAll('table')[+m[1]];if(!tb)return [];const rows=[...tb.rows];const out=[];
   for(const r of rng(m[2],rows.length)){const row=rows[r];if(!row)continue;for(const c of rng(m[3],row.cells.length)){const cel=row.cells[c];if(cel)out.push(rectOf(cel));}}
   return out;}
+ if((m=spec.match(/^rect:([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)$/))){
+  const im=root.querySelector('img');if(!im)return [];const R=rectOf(im),k=R.w/(D.slideW||720);
+  return [{x:R.x+(+m[1])*k,y:R.y+(+m[2])*k,w:(+m[3])*k,h:(+m[4])*k}];}
  if((m=spec.match(/^node:(.+)$/))){
   const out=[];
   root.querySelectorAll('svg text').forEach(tx=>{if(tx.textContent.trim()!==m[1])return;
@@ -177,11 +180,12 @@ def page(ch, st, idx, total, prev, data):
     data = dict(data, bar0=bar0, bar1=bar1)
     if st['kind'] == 'title':
         lis = ''.join(f'<li>{x}</li>' for x in st['items'])
-        body = (f'<div class="title-card"><div class="n">운영관리 계산문제 강의 · {st["num"]}편</div>'
+        body = (f'<div class="title-card"><div class="n">{getattr(ch, "series", "운영관리 계산문제 강의")} · {st["num"]}편</div>'
                 f'<div class="t">{st["name"]}</div><ul>{lis}</ul></div><div class="bar"></div>')
         data['title'] = 1
     else:
-        same = prev is not None and prev['kind'] == 'board' and prev['title'] == st['title']
+        key = lambda x: x.get('key', x['title'])
+        same = prev is not None and prev['kind'] == 'board' and key(prev) == key(st)
         data['boardIn'] = 0 if same else 1
         lines = ''
         n = len(st['lines'])

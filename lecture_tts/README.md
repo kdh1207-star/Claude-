@@ -39,3 +39,24 @@ python3 render_tts.py <lec 폴더> out c3,c5 --voice F1 --speed 1.1
 python3 render_anim.py <lec 폴더> out_anim            # 7편 전부
 python3 render_anim.py <lec 폴더> prev c2 --only 6,11  # 장면 미리보기 PNG
 ```
+
+## pptx 강의 버전 (`render_pptx.py`)
+
+pptx 슬라이드를 이미지로 왼쪽에 두고, 대본(`lp_script.py`)의 나레이션을 Supertonic으로 읽습니다.
+장면 길이는 음성에 맞추고, 오른쪽에는 요점·계산 줄이 말하는 순서대로 나타납니다.
+
+- **시선 유도**: 자막의 용어(예: "총괄계획", "가능영역")가 읽히는 순간, 슬라이드에서 그 용어가 가리키는 곳에
+  주황 링과 라벨이 뜨고 나머지는 흐려집니다. 자막에서도 그 용어에 밑줄이 그어집니다.
+  - 위치는 PDF 글자 좌표(`pdftotext -bbox-layout`)에서 찾습니다: 대상 `t:슬라이드 글자[#n]`.
+  - 그림·그래프 영역은 슬라이드 pt 좌표(720×540)로 지정합니다: `b:x0,y0,x1,y1`.
+- 대본 형식: `S[슬라이드 번호] = [(판서 줄, 자막, [(자막 속 용어, 대상, 라벨), ...]), ...]`.
+  `PARTS`로 편을 나눕니다 (1편 프로세스 관리: 2–29, 2편 선형계획법: 31–50).
+
+```bash
+python3 render_pptx.py deck.pptx out_pptx --check            # 큐 대상이 다 찾아지는지만 검사
+python3 render_pptx.py deck.pptx prev --only 39,40           # 슬라이드 미리보기 PNG
+python3 render_pptx.py deck.pptx out_pptx                    # 전체 렌더
+```
+
+PDF 변환은 `soffice`를 쓰고, 경로는 `SOFFICE` 환경변수로 바꿀 수 있습니다.
+공용 코드: `timing.py` (음성 → 단어·큐 시각), `anim.py` (장면 HTML/애니메이션), `style.py` (화면 CSS).

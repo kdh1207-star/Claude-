@@ -52,6 +52,7 @@ def norm(t):
     t = re.sub('<[^>]+>', '', t).replace('&nbsp;', ' ')
     for a, b in WORDS:
         t = t.replace(a, b)
+    t = re.sub(r'\$\s?(\d[\d,]*(?:\.\d+)?)', r'\1달러', t)   # $400 → 400달러
     t = t.replace('"', '').replace('“', '').replace('”', '')
     t = re.sub(r'(?<=[가-힣])(?=\d)', ' ', t)          # 업무4 → 업무 4
     # d1, s2, P0 처럼 기호+숫자는 영어식으로 (d3는 → 디쓰리는)
