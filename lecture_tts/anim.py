@@ -7,7 +7,8 @@ EXTRA_CSS = """
 .Lw>.L{position:absolute;inset:0;width:auto}
 .ck{display:inline;opacity:0;white-space:pre-wrap}
 .ln.now{position:relative}
-.w{color:#7d8290}.w.on{color:#f6f3ec}.w.cur{color:#ffd966}
+.cue{border-bottom:4px solid transparent}.cue.on{color:#ffd966;border-bottom-color:#e0a100}
+.chip{position:absolute;background:#e07a00;color:#fff;font-size:24px;font-weight:800;padding:4px 14px;border-radius:7px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);opacity:0}
 #ov{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
 .ans{display:inline-block}
 .title-card li{opacity:0}
@@ -65,9 +66,10 @@ function rectOf(el){const r=el.getBoundingClientRect();return {x:r.left,y:r.top,
 function inflate(r,d){return {x:r.x-d,y:r.y-d,w:r.w+2*d,h:r.h+2*d};}
 function near(a,b,d){return !(a.x>b.x+b.w+d||b.x>a.x+a.w+d||a.y>b.y+b.h+d||b.y>a.y+a.h+d);}
 function union(a,b){const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);return {x,y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y};}
+function band(a,b){const e=8;return (Math.abs(a.y-b.y)<e&&Math.abs(a.h-b.h)<e)||(Math.abs(a.x-b.x)<e&&Math.abs(a.w-b.w)<e)||(a.x<=b.x+e&&a.y<=b.y+e&&a.x+a.w>=b.x+b.w-e&&a.y+a.h>=b.y+b.h-e)||(b.x<=a.x+e&&b.y<=a.y+e&&b.x+b.w>=a.x+a.w-e&&b.y+b.h>=a.y+a.h-e);}
 function mergeRects(rs){rs=rs.slice();let ch=true;while(ch){ch=false;
- for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++)if(near(rs[i],rs[j],6)){rs[i]=union(rs[i],rs[j]);rs.splice(j,1);ch=true;break;}}
- if(rs.length>6){rs=[rs.reduce(union)];}return rs;}
+ for(let i=0;i<rs.length;i++)for(let j=i+1;j<rs.length;j++)if(near(rs[i],rs[j],6)&&band(rs[i],rs[j])){rs[i]=union(rs[i],rs[j]);rs.splice(j,1);ch=true;break;}}
+ if(rs.length>12){rs=[rs.reduce(union)];}return rs;}
 function sig(el){let s=el.tagName;for(const a of el.attributes||[])s+='|'+a.name+'='+a.value;
  for(const n of el.childNodes)if(n.nodeType===3)s+='#'+n.textContent;return s;}
 function diff(a,b,out){
@@ -76,64 +78,68 @@ function diff(a,b,out){
  for(let i=0;i<a.children.length;i++)diff(a.children[i],b.children[i],out);}
 const Lw=$('.Lw'), Lnew=$('#Lnew'), Lold=$('#Lold');
 const LR = Lw? rectOf(Lw):null;
-let rings=[], cross=false;
+let cross=false, groups=[], miss=[];
 if(Lnew && Lold){
  const ch=[];diff(Lold.querySelector('.Li'),Lnew.querySelector('.Li'),ch);
- let rs=ch.map(e=>inflate(rectOf(e),6)).filter(r=>r.w>0&&r.h>0);
- rs=mergeRects(rs);
+ let rs=mergeRects(ch.map(e=>inflate(rectOf(e),6)).filter(r=>r.w>0&&r.h>0));
  const area=rs.reduce((s,r)=>s+r.w*r.h,0);
  const CR=rectOf(Lnew.querySelector('.Li'));
- if(ch.length && (area > 0.5*CR.w*CR.h || rs.some(r=>r.w*r.h>0.5*CR.w*CR.h))){cross=true;}
- else rs.forEach(r=>rings.push({r,t:0.05}));
+ if(ch.length && (area > 0.5*CR.w*CR.h || rs.some(r=>r.w*r.h>0.5*CR.w*CR.h))) cross=true;
+ else if(rs.length && !D.cues.length) groups.push({rects:rs,t:0.05,t2:1e9,label:null});
 }
-// 수식 조각의 숫자와 표 칸 매칭 (유일한 칸만)
-if(Lnew){
- const cells=[...Lnew.querySelectorAll('td, b')].filter(e=>!e.querySelector('td'));
- const val=s=>{const m=s.replace(/,/g,'').replace(/−/g,'-').match(/^\s*\$?(-?\d+(?:\.\d+)?)/);return m?m[1]:null;};
- const cv=cells.map(e=>val(e.textContent));
- const used=new Set();
- $$('.ck').forEach((ck,k)=>{
-  const mine=[];const cp=ck.cloneNode(true);cp.querySelectorAll('.ans').forEach(e=>e.remove());
-  const tx=cp.textContent.replace(/−/g,'-');const nums=[];
-  for(const m of tx.matchAll(/\d[\d,]*(?:\.\d+)?/g)){
-   const pre=tx.slice(0,m.index), nx=tx[m.index+m[0].length]||'';
-   const pc=pre.slice(-1);
-   if(/[A-Za-z가-힣–(]/.test(pc)||/[–]/.test(nx)||/^[a-zA-Z가-힣]/.test(nx)&&/[a-zA-Z]/.test(nx))continue; // 라벨(업무3, 1–2, A(2))
-   if(/^\s*[=→]\s*$/.test(pre)||/[=→]\s*$/.test(pre))continue;          // 결과값
-   if(/(남은|총|합|최대|최소)\s*$/.test(pre))continue;
-   nums.push(m[0].replace(/,/g,''));}
-  for(const n of nums){const idx=[];cv.forEach((v,i)=>{if(v!==null&&parseFloat(v)===parseFloat(n))idx.push(i);});
-   if(idx.length===1&&!used.has(idx[0])){used.add(idx[0]);mine.push(inflate(rectOf(cells[idx[0]]),5));}}
-  const nx=D.ck[k+1];
-  mergeRects(mine).forEach(r=>rings.push({r,t:D.ck[k]+0.05,num:1,k,off:(nx!==undefined?nx:1e9)}));
- });
-}
-// 이전 장면의 링에서 미끄러져 오기
-rings.forEach((g,i)=>{const p=D.prevRings[i];if(p&&!g.num&&!cross)g.from=p;});
-const NOW=$('.ln.now');
-const NR = NOW? rectOf(NOW):null;
-window.__rings = rings.filter(g=>!g.num).map(g=>g.r);
+// ---- 큐 대상 찾기 ----
+const root = Lnew ? Lnew.querySelector('.Li') : null;
+function rng(spec,n){if(spec==='*')return [...Array(n).keys()];const m=spec.split('-').map(Number);const out=[];for(let i=m[0];i<=(m.length>1?m[1]:m[0]);i++)out.push(i);return out;}
+function resolve(spec){
+ if(!root)return [];
+ let m;
+ if((m=spec.match(/^cell:(\d+):([^:]+):([^:]+)$/))){
+  const tb=root.querySelectorAll('table')[+m[1]];if(!tb)return [];const rows=[...tb.rows];const out=[];
+  for(const r of rng(m[2],rows.length)){const row=rows[r];if(!row)continue;for(const c of rng(m[3],row.cells.length)){const cel=row.cells[c];if(cel)out.push(rectOf(cel));}}
+  return out;}
+ if((m=spec.match(/^node:(.+)$/))){
+  const out=[];
+  root.querySelectorAll('svg text').forEach(tx=>{if(tx.textContent.trim()!==m[1])return;
+   const tr=rectOf(tx),cx=tr.x+tr.w/2,cy=tr.y+tr.h/2;let best=null;
+   tx.ownerSVGElement.querySelectorAll('rect,circle').forEach(sh=>{const r=rectOf(sh);
+    if(cx>=r.x&&cx<=r.x+r.w&&cy>=r.y&&cy<=r.y+r.h&&(!best||r.w*r.h<best.w*best.h))best=r;});
+   out.push(best||tr);});
+  return out;}
+ if((m=spec.match(/^find:(.+?)(?:#(\d+))?$/))){
+  const want=m[1].replace(/\s/g,''), nth=+(m[2]||1);
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let chars='',pos=[];
+  while(tw.nextNode()){const nd=tw.currentNode;const s=nd.textContent;for(let i=0;i<s.length;i++){if(/\s/.test(s[i]))continue;chars+=s[i];pos.push([nd,i]);}}
+  let at=-1;for(let k=0;k<nth;k++){at=chars.indexOf(want,at+1);if(at<0)break;}
+  if(at<0)return [];
+  const r=document.createRange();r.setStart(pos[at][0],pos[at][1]);const e=pos[at+want.length-1];r.setEnd(e[0],e[1]+1);
+  const rs=[...r.getClientRects()].filter(q=>q.width>0&&q.height>0).map(q=>({x:q.left,y:q.top,w:q.width,h:q.height}));
+  return rs.length?[rs.reduce(union)]:[];}
+ return [];}
+D.cues.forEach((c,i)=>{const rs=[];c.targets.split(' + ').forEach(sp=>{const got=resolve(sp.trim());if(!got.length)miss.push(sp);rs.push(...got);});
+ if(rs.length)groups.push({rects:mergeRects(rs.map(r=>inflate(r,5))),t:c.t,t2:(i+1<D.cues.length?D.cues[i+1].t:1e9),label:c.label,i});});
+window.__miss=miss;
 const NS='http://www.w3.org/2000/svg';
 const ov=$('#ov');
-function mk(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);ov.appendChild(e);return e;}
-let dim=null, mask=null;
-if(LR && rings.length){
- const defs=mk('defs',{});mask=document.createElementNS(NS,'mask');mask.setAttribute('id','m');defs.appendChild(mask);
- const base=document.createElementNS(NS,'rect');Object.entries({x:LR.x-20,y:LR.y-20,width:LR.w+40,height:LR.h+40,fill:'#fff'}).forEach(([k,v])=>base.setAttribute(k,v));mask.appendChild(base);
- rings.forEach(g=>{g.hole=document.createElementNS(NS,'rect');g.hole.setAttribute('fill','#000');g.hole.setAttribute('rx',10);mask.appendChild(g.hole);});
- dim=mk('rect',{x:LR.x-20,y:LR.y-20,width:LR.w+40,height:LR.h+40,fill:'#f6f3ec',mask:'url(#m)',opacity:0});
+function mk(t,a,parent){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(parent||ov).appendChild(e);return e;}
+let dim=null;
+if(LR && groups.length){
+ const defs=mk('defs',{});const mask=mk('mask',{id:'m'},defs);
+ mk('rect',{x:0,y:0,width:1920,height:1080,fill:'#fff'},mask);
+ groups.forEach(g=>{g.holes=g.rects.map(r=>mk('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:8,fill:'#000','fill-opacity':0},mask));});
+ dim=mk('rect',{x:LR.x-24,y:LR.y-24,width:LR.w+48,height:LR.h+48,fill:'#f6f3ec',mask:'url(#m)',opacity:0});
 }
-let nearest=null;if(NR){let bd=1e9;rings.filter(g=>!g.num).forEach(g=>{const d=Math.hypot(g.r.x+g.r.w-NR.x,g.r.y+g.r.h/2-NR.y-NR.h/2);if(d<bd){bd=d;nearest=g;}});}
-rings.forEach(g=>{
- if(NR&&(g.num||g===nearest)){const a=g.r, x1=a.x+a.w, y1=a.y+a.h/2, x2=NR.x-4, y2=NR.y+NR.h/2;
-  if(x2>x1+30){g.c=mk('path',{d:`M${x1},${y1} C${x1+(x2-x1)*.5},${y1} ${x1+(x2-x1)*.5},${y2} ${x2},${y2}`,fill:'none',stroke:'#e0a100','stroke-width':3,'stroke-dasharray':'9 7',opacity:0});
-   g.clen=g.c.getTotalLength();}}
- g.el=mk('rect',{fill:'none',stroke:g.num?'#e06c00':'#e0a100','stroke-width':g.num?4:5,rx:10,opacity:0});
- g.glow=mk('rect',{fill:'none',stroke:'#e0a100','stroke-width':14,'stroke-opacity':.22,rx:14,opacity:0});
+const chipLayer=document.createElement('div');chipLayer.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none';document.body.appendChild(chipLayer);
+groups.forEach(g=>{
+ g.els=g.rects.map(r=>({glow:mk('rect',{fill:'none',stroke:'#e0a100','stroke-width':14,'stroke-opacity':.25,rx:12,opacity:0}),
+                       el:mk('rect',{fill:'none',stroke:'#e07a00','stroke-width':5,rx:9,opacity:0}),r}));
+ if(g.label){const r=g.rects.reduce((a,b)=>(a.y<b.y||(a.y===b.y&&a.x<b.x))?a:b);
+  const c=document.createElement('div');c.className='chip';c.textContent=g.label;chipLayer.appendChild(c);
+  const cw=c.offsetWidth,chh=c.offsetHeight;let y=r.y-chh-8;if(y<120)y=r.y+r.h+8;let x=Math.min(Math.max(8,r.x),1912-cw);
+  c.style.left=x+'px';c.style.top=y+'px';g.chip=c;}
+ g.term=document.querySelector(`.cue[data-i="${g.i}"]`);
 });
-// 이전 링 사라짐
-const gone=(rings.filter(g=>!g.num).length===0? D.prevRings:[]).map(r=>mk('rect',{x:r.x,y:r.y,width:r.w,height:r.h,fill:'none',stroke:'#e0a100','stroke-width':5,rx:10}));
-const words=$$('.w');
+const vis=(g,t)=>{const a=ez((t-g.t)/0.35);const b=g.t2<1e8?ez((t-g.t2)/0.3):0;return a*(1-b);};
+const NOW=$('.ln.now');
 const cks=$$('.ck');
 const lis=$$('.title-card li');
 const prevLn = D.prevNow>=0 ? $$('.ln')[D.prevNow] : null;
@@ -148,20 +154,13 @@ function setT(t){
   c.querySelectorAll('.ans').forEach(a=>{const q=cl((t-D.ck[k]-0.1)/0.55);const s=1+0.32*Math.sin(Math.PI*q);a.style.transform=`scale(${s})`;
    a.style.textShadow=q>0&&q<1?`0 0 ${18*Math.sin(Math.PI*q)}px rgba(224,161,0,.9)`:'none';});});
  let dimP=0;
- rings.forEach(g=>{const p=ez((t-g.t)/0.5);let r=g.r;
-  if(g.from){r={x:lerp(g.from.x,g.r.x,p),y:lerp(g.from.y,g.r.y,p),w:lerp(g.from.w,g.r.w,p),h:lerp(g.from.h,g.r.h,p)};g.el.setAttribute('opacity',1);g.glow.setAttribute('opacity',1);}
-  else {const s=1+0.25*(1-p);r={x:g.r.x+g.r.w*(1-s)/2,y:g.r.y+g.r.h*(1-s)/2,w:g.r.w*s,h:g.r.h*s};g.el.setAttribute('opacity',p);g.glow.setAttribute('opacity',p);}
-  for(const e of [g.el,g.hole]){if(!e)continue;e.setAttribute('x',r.x);e.setAttribute('y',r.y);e.setAttribute('width',r.w);e.setAttribute('height',r.h);}
-  if(g.hole&&t<g.t){g.hole.setAttribute('width',0);}
-  g.glow.setAttribute('x',r.x-4);g.glow.setAttribute('y',r.y-4);g.glow.setAttribute('width',r.w+8);g.glow.setAttribute('height',r.h+8);
-  let fade=1;if(g.num&&rings.some(h=>h.num&&h.k>g.k)){fade=1-0.65*ez((t-g.off)/0.4);g.el.setAttribute('opacity',Math.min(p,1)*fade);g.glow.setAttribute('opacity',Math.min(p,1)*fade);}
-  if(g.c){const q=ez((t-g.t-0.25)/0.45);g.c.setAttribute('opacity',q>0?0.75*(fade<1?(fade-0.35)/0.65:1):0);g.c.setAttribute('stroke-dashoffset',0);
-   g.c.setAttribute('stroke-dasharray',q<1?`${g.clen*q} ${g.clen}`:'9 7');}
-  if(t>=g.t)dimP=Math.max(dimP,ez((t-g.t)/0.45));});
- if(dim)dim.setAttribute('opacity',0.55*(D.prevRings.length&&!cross?1:dimP));
- gone.forEach(e=>e.setAttribute('opacity',1-ez(t/0.3)));
- let cur=-1;words.forEach((w,i)=>{const on=t>=D.wt[i];w.classList.toggle('on',on);if(on)cur=i;});
- words.forEach((w,i)=>w.classList.toggle('cur',i===cur&&t<D.end));
+ groups.forEach(g=>{const v=vis(g,t);dimP=Math.max(dimP,v);const s=1+0.18*(1-ez((t-g.t)/0.35));
+  g.els.forEach(({glow,el,r})=>{const w=r.w*s,h=r.h*s,x=r.x-(w-r.w)/2,y=r.y-(h-r.h)/2;
+   for(const [e,d] of [[el,0],[glow,4]]){e.setAttribute('x',x-d);e.setAttribute('y',y-d);e.setAttribute('width',w+2*d);e.setAttribute('height',h+2*d);e.setAttribute('opacity',v);}});
+  if(g.holes)g.holes.forEach(h=>h.setAttribute('fill-opacity',v));
+  if(g.chip){g.chip.style.opacity=v;g.chip.style.transform=`translateY(${(1-ez((t-g.t)/0.35))*8}px)`;}
+  if(g.term)g.term.classList.toggle('on',v>0.5);});
+ if(dim)dim.setAttribute('opacity',0.5*dimP);
  const bar=$('.bar');if(bar)bar.style.width=lerp(D.bar0,D.bar1,ez(t/0.5))+'px';
  lis.forEach((li,i)=>{const p=ez((t-D.it[i])/0.4);li.style.opacity=p;li.style.transform=`translateX(${(1-p)*30}px)`;});
  if(D.title){const e=$('.title-card .t'),n=$('.title-card .n');const p=ez(t/0.6);[n,e].forEach(x=>{x.style.opacity=p;x.style.transform=`translateY(${(1-p)*20}px)`;});}
@@ -202,14 +201,12 @@ def page(ch, st, idx, total, prev, data):
                 pass
             left = (f'<div class="Lw" style="--lw:{st["lw"]}px">{old}'
                     f'<div class="L" id="Lnew"><div class="Li">{st["left"]}</div></div></div>')
-        cap = ''.join(f'<span class="w">{w}</span> ' for w in data['capwords'])
+        cap = data['caphtml']
         body = (f'<div class="hd"><div class="tag">{ch.num}편 · {ch.name}</div><div class="ttl">{st["title"]}</div></div>'
                 f'<div class="body">{left}<div class="R">{lines}</div></div>'
                 f'<div class="ft"><div>{cap}</div></div><div class="bar"></div>')
-        if not same:
-            data['prevRings'] = []
     data.setdefault('ck', [])
-    data.setdefault('wt', [])
+    data.setdefault('cues', [])
     data.setdefault('it', [])
     data.setdefault('prevNow', -1)
     js = JS.replace('__DATA__', json.dumps(data))

@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import dur
 from ko_norm import norm
 from anim import page, split_chunks
+from cues import CUES
 from playwright.sync_api import sync_playwright
 
 FPS = 30
@@ -139,6 +140,31 @@ def chunk_times(chunks, words, wt, end):
     return ts
 
 
+def cue_data(cap_plain, words, wt, cues):
+    """큐 trigger의 등장 시각과, trigger를 감싼 자막 HTML."""
+    starts, pos = [], 0
+    for x in words:
+        j = cap_plain.find(x, pos); starts.append(j); pos = j + len(x)
+    out, spans, pos = [], [], 0
+    for k, (trig, targets, label) in enumerate(cues):
+        j = cap_plain.find(trig, pos)
+        if j < 0:
+            print('  !! trigger 없음:', trig, flush=True); continue
+        wi = max([i for i, s0 in enumerate(starts) if s0 <= j] or [0])
+        t = wt[wi] if wt else 0.3 + 0.8 * k
+        if out and t < out[-1]['t'] + 0.5:
+            t = out[-1]['t'] + 0.5
+        out.append(dict(t=t, targets=targets, label=label or trig))
+        spans.append((j, j + len(trig), len(out) - 1)); pos = j + 1
+    htm, last = '', 0
+    for a0, b0, k in spans:
+        if a0 < last: continue
+        htm += _h.escape(cap_plain[last:a0]) + f'<span class="cue" data-i="{k}">' + _h.escape(cap_plain[a0:b0]) + '</span>'
+        last = b0
+    htm += _h.escape(cap_plain[last:])
+    return out, htm
+
+
 def frames(sec):
     return max(1, math.ceil(sec * FPS))
 
@@ -149,7 +175,8 @@ def render_chapter(pg, m):
     n = len(ch.steps)
     only = [int(x) for x in a.only.split(',')] if a.only else None
     clips, nfs, lst = [], [], []
-    prev, prev_rings = None, []
+    prev = None
+    cmap = CUES.get(m, {})
     for i, st in enumerate(ch.steps):
         txt = narration(ch, st)
         w = speak(txt) if txt else None
@@ -158,7 +185,7 @@ def render_chapter(pg, m):
         if st['kind'] == 'title': need = max(need, 5.0)
         nf = frames(need)
         end = LEAD + speech if w is not None else need * 0.7
-        data = dict(prevRings=prev_rings, end=end + 0.1)
+        data = dict(end=end + 0.1)
         windows = [(0, 0.65)]
         if st['kind'] == 'title':
             words = txt.split()
@@ -171,8 +198,8 @@ def render_chapter(pg, m):
         else:
             words = plain(st['cap']).split()
             wt = word_times(words, w) if w is not None else []
-            data['capwords'] = [_h.escape(x) for x in words]
-            data['wt'] = wt
+            data['cues'], data['caphtml'] = cue_data(plain(st['cap']), words, wt, cmap.get(i, []))
+            windows += [(c['t'], 0.7) for c in data['cues']]
             same = prev is not None and prev['kind'] == 'board' and prev['title'] == st['title']
             if st['lines'] and (not same or len(st['lines']) == len(prev['lines']) + 1):
                 chunks = split_chunks(st['lines'][-1])
@@ -184,18 +211,17 @@ def render_chapter(pg, m):
         HTML = page(ch, st, i, n, prev, data)
         pg.set_content(HTML)
         pg.wait_for_timeout(20)
-        rings = pg.evaluate('window.__rings || []')
+        miss = pg.evaluate('window.__miss || []')
+        if miss: print(f'  !! {m} 장면 {i}: 대상 못 찾음 {miss}', flush=True)
         idx = {0, nf - 1}
         for s0, ln in windows:
             for f in range(int(s0 * FPS), min(nf, math.ceil((s0 + ln) * FPS) + 1)):
                 idx.add(f)
-        for t in data.get('wt', []) + [data['end']]:
-            f = math.ceil(t * FPS)
-            if f < nf: idx.add(f)
         idx = sorted(x for x in idx if 0 <= x < nf)
         if only is not None:
             if i in only:
-                for f in [0, nf // 3, 2 * nf // 3, nf - 1]:
+                ts = [c['t'] + 0.45 for c in data.get('cues', [])] or [nf / 3 / FPS]
+                for f in [min(nf - 1, int(t * FPS)) for t in ts]:
                     pg.evaluate(f'setT({f / FPS})')
                     pg.screenshot(path=f'{a.out}/prev_{m}_{i:03d}_{f:04d}.png')
         else:
@@ -208,7 +234,6 @@ def render_chapter(pg, m):
         clips.append(w); nfs.append(nf)
         print(f'{m} {i+1}/{n} {need:5.2f}s frames={len(idx)}', flush=True)
         prev = st if st['kind'] == 'board' else None
-        prev_rings = rings
     if only is not None:
         return
     total_f = sum(nfs)
