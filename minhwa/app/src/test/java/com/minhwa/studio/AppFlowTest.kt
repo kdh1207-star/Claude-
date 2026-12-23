@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -82,7 +84,7 @@ class AppFlowTest {
         rule.onNodeWithText("삭제").performClick()
         rule.waitUntil(5_000) { runBlocking { dao.usedFiles() } == listOf(old) }
         rule.onNodeWithContentDescription("뒤로").performClick()
-        waitFor("수강신청서")
+        waitFor("신청서 보기")
     }
 
     /** 작품은 최신순으로 보이고 수정과 삭제가 된다 */
@@ -100,8 +102,10 @@ class AppFlowTest {
         rule.onNodeWithText("김민화").performClick()
         waitFor("진행 중")
         shot("3-student")
-        rule.onNodeWithText("2열").performClick()
+        rule.onNodeWithText("보기: 크게").performClick()
+        rule.onNodeWithText("2열로 작게").performClick()
         shot("3-student-grid")
+        rule.onNodeWithText("보기: 2열로 작게").performClick()
         rule.onNodeWithText("목록").performClick()
         shot("3-student-list")
         assertEquals("LIST", app.uiPrefs.getString("artView", null))
@@ -113,12 +117,14 @@ class AppFlowTest {
         waitFor("저장하지 않고 나갈까요?")
         rule.onNodeWithText("계속 작성").performClick()
         rule.onNodeWithText("저장").performClick()
-        waitFor("작품 2점")
+        waitFor("2점")
         val saved = runBlocking { dao.artworks(id).first() }[1]
         assertTrue(saved.artwork.title.contains("궁"))
         assertEquals(2, saved.files.size)
 
-        rule.onNodeWithContentDescription("수강생 삭제").performClick()
+        rule.onNodeWithContentDescription("더보기").performClick()
+        shot("3-menu")
+        rule.onNodeWithText("수강생 삭제").performClick()
         rule.onNodeWithText("삭제").performClick()
         waitFor("아직 등록된 수강생이 없어요")
         assertEquals(emptyList<String>(), runBlocking { dao.usedFiles() })
@@ -137,15 +143,15 @@ class AppFlowTest {
         }
         waitFor("홍길동")
         rule.onNodeWithText("홍길동").performClick()
-        waitFor("작품 0점")
+        waitFor("0점")
         rule.onNodeWithText("수업").performClick()
         waitFor("예정된 수업이 없어요")
-        rule.onNodeWithContentDescription("수업 추가").performClick()
+        rule.onNodeWithText("수업 추가").performClick()
         waitFor("매주 반복")
         shot("5-lesson-edit")
         rule.onNodeWithText("저장").performClick()
         waitFor("매주 ${today.weekday()}요일")
-        waitFor("다음 수업")
+        waitFor("다가오는 수업")
         shot("5-lessons")
         val saved = runBlocking { dao.lessons().first() }.single { it.student.id == id }.lesson
         assertEquals(Lesson(saved.id, id, today, 840, 960, true), saved)
@@ -157,7 +163,7 @@ class AppFlowTest {
         shot("6-timetable")
         rule.onNodeWithText("홍길동", useUnmergedTree = true).performClick()
         waitFor("수강생 1명")
-        rule.onNodeWithText("휴강").performClick()
+        rule.onNodeWithText("휴강하기").performClick()
         waitFor("휴강 취소")
         rule.onNodeWithContentDescription("뒤로").performClick()
         waitFor("2:00~")
@@ -171,7 +177,7 @@ class AppFlowTest {
         waitFor("수강생 2명")
         rule.onNode(hasSetTextAction()).performTextInput("인사동 화실")
         shot("6-class")
-        rule.onNodeWithText("저장").performClick()
+        rule.onNodeWithText("이름 저장").performClick()
         rule.waitUntil(5_000) { runBlocking { dao.lessons().first() }.count { it.lesson.name == "인사동 화실" } == 2 }
         rule.onNodeWithContentDescription("뒤로").performClick()
         waitFor("인사동 화실")
@@ -195,10 +201,12 @@ class AppFlowTest {
         }
         waitFor("홍길동")
         rule.onNodeWithText("홍길동").performClick()
-        waitFor("작품 0점")
+        waitFor("0점")
         rule.onNodeWithText("준비물").performClick()
+        rule.onNodeWithText("준비물 추가").performClick()
+        waitFor("준비할 것")
         rule.onNode(hasSetTextAction() and hasText("준비할 것")).performTextInput("모란도 도안")
-        rule.onNodeWithText("추가").performClick()
+        rule.onNodeWithText("저장").performClick()
         waitFor("모란도 도안")
         shot("7-student-prep")
         rule.onNodeWithContentDescription("뒤로").performClick()
@@ -210,7 +218,10 @@ class AppFlowTest {
         rule.onNodeWithText("칼라본 A4").assertExists()
         rule.onNodeWithText("물감").assertDoesNotExist()
         shot("7-prep")
+        val list = rule.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("지난 완료 항목 1개 보기"))
         rule.onNodeWithText("지난 완료 항목 1개 보기").performClick()
+        list.performScrollToNode(hasText("물감"))
         rule.onNodeWithText("물감").assertExists()
     }
 
@@ -220,7 +231,7 @@ class AppFlowTest {
         val ids = runBlocking { listOf("홍길동", "이난초").map { dao.addStudent(Student(name = it, startDate = today)) } }
         waitFor("수강생 2명")
         rule.onNodeWithText("수업 일정").performClick()
-        rule.onNodeWithContentDescription("수업 추가").performClick()
+        rule.onNodeWithText("수업 추가").performClick()
         waitFor("눌러서 고르기")
         rule.onNodeWithText("저장").assertIsNotEnabled()
         rule.onNodeWithContentDescription("수강생 선택").performClick()
@@ -233,7 +244,7 @@ class AppFlowTest {
         runBlocking { dao.saveLesson(Lesson(0, ids[0], today.plusDays(3), 600, 720, true)) }
 
         rule.onNodeWithText("준비물").performClick()
-        rule.onNodeWithContentDescription("준비물 추가").performClick()
+        rule.onNodeWithText("준비물 추가").performClick()
         waitFor("눌러서 고르기")
         rule.onNode(hasSetTextAction() and hasText("준비할 것")).performTextInput("연꽃 도안")
         rule.onNodeWithText("저장").assertIsNotEnabled()

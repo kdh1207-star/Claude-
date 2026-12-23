@@ -6,6 +6,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
@@ -25,10 +25,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -59,7 +57,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -67,11 +64,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import com.minhwa.studio.App
 import com.minhwa.studio.data.PhotoEdit
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 private const val DAY_MS = 86_400_000L
 private val DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd")
@@ -111,7 +108,6 @@ fun Screen(
     onBack: (() -> Unit)? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     actions: @Composable () -> Unit = {},
-    fab: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) = Scaffold(
@@ -125,7 +121,6 @@ fun Screen(
         )
     },
     snackbarHost = { SnackbarHost(snackbar) },
-    floatingActionButton = fab,
     bottomBar = bottomBar,
     content = content,
 )
@@ -145,15 +140,6 @@ fun ConfirmDialog(
     text = { Text(text) },
     confirmButton = { TextButton(onConfirm) { Text(confirm) } },
     dismissButton = { TextButton(onDismissButton) { Text(dismiss) } },
-)
-
-/** 목록 화면의 '추가' 버튼. */
-@Composable
-fun AddButton(label: String, onClick: () -> Unit) = ExtendedFloatingActionButton(
-    onClick = onClick,
-    icon = { Icon(Icons.Default.Add, label) },
-    text = { Text(label) },
-    containerColor = MaterialTheme.colorScheme.primary,
 )
 
 /** 직접 입력하지 않고 누르면 선택 창을 여는 칸. */

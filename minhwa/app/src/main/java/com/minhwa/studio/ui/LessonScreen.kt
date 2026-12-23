@@ -9,11 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -31,9 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.minhwa.studio.App
 import com.minhwa.studio.data.Lesson
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 fun Lesson.time() = "${start.clock()} ~ ${end.clock()}"
 
@@ -76,7 +72,7 @@ private fun LessonEditor(app: App, original: Lesson, onBack: () -> Unit) {
     Screen(
         title = if (isNew) "수업 추가" else "수업 시간 수정",
         onBack = { if (dirty) leaving = true else onBack() },
-        actions = { if (!isNew) IconButton({ deleting = true }) { Icon(Icons.Default.Delete, "수업 삭제") } },
+        actions = { if (!isNew) MoreMenu("수업 삭제" to { deleting = true }) },
         bottomBar = {
             SaveBar(enabled = (dirty || isNew) && !badTime && !badUntil && studentId != 0L && !saving) {
                 saving = true

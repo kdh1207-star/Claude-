@@ -94,9 +94,9 @@ private fun Navigation(app: App) {
             ScheduleScreen(app, { entry.once { nav.navigate("class/${it.date.toEpochDay()}/${it.lesson.id}") } }, { entry.once { nav.navigate("lesson/0/0") } }) { tabs(MainTab.SCHEDULE) }
         }
         composable(MainTab.PREP.route) { entry ->
-            PrepScreen(app, { entry.once { nav.navigate("student/$it") } }, { entry.once { nav.navigate("prepAdd") } }) { tabs(MainTab.PREP) }
+            PrepScreen(app, { entry.once { nav.navigate("student/$it") } }, { entry.once { nav.navigate("prepAdd/0") } }) { tabs(MainTab.PREP) }
         }
-        composable("prepAdd") { entry -> PrepAddScreen(app) { entry.once { nav.popBackStack() } } }
+        composable("prepAdd/{id}", studentArg) { entry -> PrepAddScreen(app, entry.id("id")) { entry.once { nav.popBackStack() } } }
         composable("student/{id}", studentArg) { entry ->
             val id = entry.id("id")
             StudentScreen(
@@ -105,6 +105,7 @@ private fun Navigation(app: App) {
                 onForm = { entry.once { nav.navigate("form/$id") } },
                 onArtwork = { artworkId -> entry.once { nav.navigate("artwork/$id/$artworkId") } },
                 onLesson = { lessonId -> entry.once { nav.navigate("lesson/$id/$lessonId") } },
+                onPrep = { entry.once { nav.navigate("prepAdd/$id") } },
             )
         }
         composable("form/{id}", studentArg) { entry ->

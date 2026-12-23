@@ -3,35 +3,24 @@ package com.minhwa.studio.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,15 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.minhwa.studio.App
 import com.minhwa.studio.data.Artwork
 import com.minhwa.studio.data.ArtworkWithPhotos
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** [artworkId]가 0이면 새 작품. */
 @Composable
@@ -91,7 +79,7 @@ private fun ArtworkEditor(app: App, original: ArtworkWithPhotos, onBack: () -> U
         title = if (isNew) "작품 추가" else "작품 정보",
         onBack = back,
         snackbar = snackbar,
-        actions = { if (!isNew) IconButton({ deleting = true }) { Icon(Icons.Default.Delete, "작품 삭제") } },
+        actions = { if (!isNew) MoreMenu("작품 삭제" to { deleting = true }) },
         bottomBar = {
             SaveBar(enabled = dirty && !badDates && !saving) {
                 saving = true
@@ -109,13 +97,15 @@ private fun ArtworkEditor(app: App, original: ArtworkWithPhotos, onBack: () -> U
             if (files.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(files, key = { it }) { name ->
-                        Box {
+                        Column {
                             AsyncImage(
                                 app.photos.file(name), "작품 사진",
                                 Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)).clickable { viewing = name },
                                 contentScale = ContentScale.Crop,
                             )
-                            RemovePhotoButton("사진 빼기", Modifier.align(Alignment.TopEnd)) { files = ArrayList(files - name) }
+                            TextButton({ files = ArrayList(files - name) }, Modifier.align(Alignment.End)) {
+                                Text("사진 빼기", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -150,24 +140,6 @@ fun PhotoButtons(picker: PhotoPicker) = Row(horizontalArrangement = Arrangement.
     val modifier = Modifier.weight(1f).heightIn(min = 52.dp)
     OutlinedButton(picker.camera, modifier) { Text("사진 찍기") }
     OutlinedButton(picker.gallery, modifier) { Text("앨범에서 선택") }
-}
-
-@Composable
-fun RemovePhotoButton(label: String, modifier: Modifier, onClick: () -> Unit) = FilledIconButton(
-    onClick,
-    modifier.padding(4.dp),
-    shape = CircleShape,
-    colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(alpha = .55f), Color.White),
-) { Icon(Icons.Default.Close, label) }
-
-@Composable
-fun SaveBar(enabled: Boolean, onSave: () -> Unit) = Surface {
-    Button(
-        onSave,
-        Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 54.dp),
-        enabled = enabled,
-    ) { Text("저장") }
 }
 
 @Composable

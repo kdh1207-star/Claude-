@@ -1,5 +1,6 @@
 package com.minhwa.studio.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
@@ -28,9 +30,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.minhwa.studio.App
+import com.minhwa.studio.data.PrepInfo
 import com.minhwa.studio.data.PrepItem
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** 모든 수강생의 준비물을 날짜별로 모아 보여 준다. */
 @Composable
@@ -41,37 +44,61 @@ fun PrepScreen(app: App, onStudent: (Long) -> Unit, onAdd: () -> Unit, tabs: @Co
     val scope = rememberMainScope()
     var showPast by rememberSaveable { mutableStateOf(false) }
 
-    Screen("준비물", bottomBar = tabs, fab = { AddButton("준비물 추가", onAdd) }) { padding ->
+    Screen(
+        "준비물",
+        bottomBar = {
+            Column {
+                ActionBar("준비물 추가", aboveTabs = true, onClick = onAdd)
+                tabs()
+            }
+        },
+    ) { padding ->
         val all = preps ?: return@Screen
         val (past, shown) = all.partition { it.item.date < today && it.item.done }
-        val dates = (if (showPast) all else shown).groupBy { it.item.date }
+        fun LazyListScope.days(infos: List<PrepInfo>) = infos.groupBy { it.item.date }.forEach { (date, items) ->
+            day(date, today, items, onStudent) { item, done -> scope.launch { dao.setPrepDone(item.id, done) } }
+        }
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (shown.isEmpty()) {
+                item { Empty("준비할 것이 없어요.\n아래 '준비물 추가'를 눌러 적어 주세요.", Modifier.heightIn(min = 300.dp)) }
+            }
+            days(shown)
             if (past.isNotEmpty()) {
                 item {
                     TextButton({ showPast = !showPast }) {
                         Text(if (showPast) "지난 완료 항목 숨기기" else "지난 완료 항목 ${past.size}개 보기")
                     }
                 }
+                if (showPast) days(past.reversed())
             }
-            if (dates.isEmpty()) {
-                item { Empty("준비할 것이 없어요.\n아래 '준비물 추가'를 눌러 적어 주세요.", Modifier.heightIn(min = 300.dp)) }
-            }
-            dates.forEach { (date, infos) ->
-                item(key = "$date") { PrepDateHeader(date, today, infos.map { it.item }) }
-                items(infos.groupBy { it.student }.toList(), key = { (s, _) -> "$date-${s.id}" }) { (student, items) ->
-                    PaperCard({ onStudent(student.id) }) {
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            Text(student.name, Modifier.padding(horizontal = 18.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium)
-                            items.forEach { info ->
-                                PrepRow(info.item, { scope.launch { dao.setPrepDone(info.item.id, it) } })
-                            }
-                        }
-                    }
+        }
+    }
+}
+
+private fun LazyListScope.day(
+    date: LocalDate,
+    today: LocalDate,
+    infos: List<PrepInfo>,
+    onStudent: (Long) -> Unit,
+    onCheck: (PrepItem, Boolean) -> Unit,
+) {
+    // 같은 날짜가 챙길 것과 지난 완료 항목 양쪽에 나올 수 있어 키에 첫 항목 번호를 섞는다.
+    item(key = "$date-${infos.first().item.id}") { PrepDateHeader(date, today, infos.map { it.item }) }
+    items(infos.groupBy { it.student }.toList(), key = { (_, items) -> "card-${items.first().item.id}" }) { (student, items) ->
+        PaperCard {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onStudent(student.id) }.padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(student, 34)
+                    Text(student.name, style = MaterialTheme.typography.titleMedium)
                 }
+                items.forEach { info -> PrepRow(info.item, { onCheck(info.item, it) }) }
             }
         }
     }
@@ -81,9 +108,10 @@ fun PrepScreen(app: App, onStudent: (Long) -> Unit, onAdd: () -> Unit, tabs: @Co
 fun PrepDateHeader(date: LocalDate, today: LocalDate, items: List<PrepItem>) =
     Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.Bottom) {
         DateTitle(date, today, Modifier.weight(1f))
-        val late = date < today && items.any { !it.done }
+        val left = items.count { !it.done }
+        val late = date < today && left > 0
         Text(
-            (if (late) "날짜 지남 · " else "") + "${items.count { it.done }}/${items.size}",
+            if (left == 0) "다 챙겼어요" else (if (late) "날짜 지남 · " else "") + "${left}개 남음",
             color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

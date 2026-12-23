@@ -28,17 +28,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.minhwa.studio.App
 import com.minhwa.studio.data.PrepItem
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
-/** 준비물 탭에서 수강생을 골라 추가하는 화면. */
+/** 준비물 추가. [forStudent]가 0이면 수강생부터 고른다. */
 @Composable
-fun PrepAddScreen(app: App, onBack: () -> Unit) {
+fun PrepAddScreen(app: App, forStudent: Long, onBack: () -> Unit) {
     val dao = app.db.dao()
     val lessons by remember { dao.lessons() }.collectAsStateWithLifecycle(emptyList())
     val today = rememberToday()
     val scope = rememberMainScope()
-    var studentId by rememberSaveable { mutableLongStateOf(0) }
+    var studentId by rememberSaveable { mutableLongStateOf(forStudent) }
     var text by rememberSaveable { mutableStateOf("") }
     var pickedDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -64,7 +64,7 @@ fun PrepAddScreen(app: App, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            StudentField(app, studentId) { studentId = it }
+            if (forStudent == 0L) StudentField(app, studentId) { studentId = it }
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth(),
                 label = { Text("준비할 것") }, placeholder = { Text("예: 모란도 도안, 붓") }, singleLine = true,

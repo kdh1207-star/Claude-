@@ -14,15 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,8 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.minhwa.studio.App
 import com.minhwa.studio.data.Student
 import com.minhwa.studio.data.StudentWithForms
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 @Composable
 fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Unit, tabs: @Composable () -> Unit) {
@@ -54,14 +49,11 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
 
     Screen(
         title = "민화교실",
-        bottomBar = tabs,
-        fab = {
-            ExtendedFloatingActionButton(
-                onClick = { adding = true },
-                icon = { Icon(Icons.Default.Add, "수강생 등록") },
-                text = { Text("수강생 등록") },
-                containerColor = MaterialTheme.colorScheme.primary,
-            )
+        bottomBar = {
+            Column {
+                ActionBar("수강생 등록", aboveTabs = true) { adding = true }
+                tabs()
+            }
         },
     ) { padding ->
         val list = students ?: return@Screen
@@ -71,7 +63,7 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
         }
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { Text("수강생 ${list.size}명", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -91,7 +83,9 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
 
 @Composable
 private fun StudentRow(item: StudentWithForms, onOpen: () -> Unit, onForm: () -> Unit) = PaperCard(onOpen) {
-    Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(item.student)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(item.student.name, style = MaterialTheme.typography.titleMedium)
             Text(
@@ -105,12 +99,12 @@ private fun StudentRow(item: StudentWithForms, onOpen: () -> Unit, onForm: () ->
     }
 }
 
-/** 신청서를 이미 등록했으면 채워진 버튼, 아직이면 테두리 버튼. */
+/** 신청서를 이미 등록했으면 색을 채운 버튼, 아직이면 테두리 버튼. */
 @Composable
 fun FormButton(registered: Boolean, onClick: () -> Unit) {
     val padding = PaddingValues(horizontal = 14.dp)
     val modifier = Modifier.heightIn(min = 48.dp)
-    if (registered) Button(onClick, modifier, contentPadding = padding) { Text("수강신청서") }
+    if (registered) FilledTonalButton(onClick, modifier, contentPadding = padding) { Text("신청서 보기") }
     else OutlinedButton(onClick, modifier, contentPadding = padding) { Text("신청서 등록") }
 }
 
@@ -141,11 +135,11 @@ fun StudentDialog(
 }
 
 @Composable
-fun PaperCard(onClick: () -> Unit, content: @Composable () -> Unit) = Card(
+fun PaperCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) = Card(
     Modifier.fillMaxWidth(),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    border = CardDefaults.outlinedCardBorder(),
-) { Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) { content() } }
+    elevation = CardDefaults.cardElevation(1.dp),
+) { Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) { content() } }
 
 @Composable
 fun Empty(text: String, modifier: Modifier = Modifier) =

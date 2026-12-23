@@ -1,7 +1,6 @@
 package com.minhwa.studio.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,11 +61,6 @@ import java.time.LocalDate
 private val HOUR = 74.dp
 private val HOURS_WIDTH = 30.dp
 
-// 수강생마다 다른 색. 민화 안료 느낌의 옅은 색.
-private val BLOCKS = listOf(
-    0xFFF3C9BB, 0xFFC5DAC9, 0xFFC9D7E8, 0xFFF3DDA6, 0xFFDDCBE3, 0xFFBFDDDD, 0xFFEBCAD6, 0xFFDAD9B0,
-).map { Color(it) }
-
 /** 같은 날 시간이 겹치는 수업을 한 칸으로 묶은 것. */
 internal data class Block(val sessions: List<Session>) {
     val start = sessions.minOf { it.lesson.start }
@@ -106,8 +100,13 @@ fun ScheduleScreen(app: App, onOpen: (Session) -> Unit, onAdd: () -> Unit, tabs:
 
     Screen(
         title = "수업 일정",
-        bottomBar = tabs,
-        fab = { AddButton("수업 추가", onAdd) },
+        bottomBar = {
+            Column {
+                val hint = if (lessons.isNullOrEmpty()) null else "수업을 누르면 화실 이름을 쓰거나 휴강할 수 있어요"
+                ActionBar("수업 추가", aboveTabs = true, hint = hint, onClick = onAdd)
+                tabs()
+            }
+        },
         actions = {
             SingleChoiceSegmentedButtonRow(Modifier.padding(end = 12.dp).width(176.dp)) {
                 listOf("시간표", "목록").forEachIndexed { i, label ->
@@ -127,7 +126,7 @@ fun ScheduleScreen(app: App, onOpen: (Session) -> Unit, onAdd: () -> Unit, tabs:
             }
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 upcoming.forEach { (date, sessions) ->
@@ -167,7 +166,8 @@ private fun Timetable(monday: LocalDate, today: LocalDate, sessions: List<Sessio
     val lastHour = maxOf(18, sessions.maxOfOrNull { (it.lesson.end + 59) / 60 } ?: 18)
     val line = MaterialTheme.colorScheme.outlineVariant
 
-    Column(Modifier.fillMaxSize().padding(start = 6.dp, end = 10.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(end = 6.dp)) {
         Row(Modifier.padding(vertical = 6.dp)) {
             Spacer(Modifier.width(HOURS_WIDTH))
             days.forEach { day ->
@@ -187,7 +187,6 @@ private fun Timetable(monday: LocalDate, today: LocalDate, sessions: List<Sessio
                 }
             }
         }
-        HorizontalDivider(color = line)
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column {
                 for (hour in firstHour until lastHour) {
@@ -197,10 +196,9 @@ private fun Timetable(monday: LocalDate, today: LocalDate, sessions: List<Sessio
                             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        days.forEach { _ -> Box(Modifier.weight(1f).height(HOUR).border(0.5.dp, line)) }
+                        HorizontalDivider(Modifier.weight(1f), color = line)
                     }
                 }
-                Spacer(Modifier.height(88.dp)) // 추가 버튼에 가리지 않게
             }
             Row(Modifier.padding(start = HOURS_WIDTH)) {
                 days.forEach { day ->
@@ -219,7 +217,7 @@ private fun Timetable(monday: LocalDate, today: LocalDate, sessions: List<Sessio
                 Text(
                     "이 주에는 수업이 없어요.",
                     Modifier.align(Alignment.TopCenter).padding(top = HOUR * 2)
-                        .background(MaterialTheme.colorScheme.background, RoundedCornerShape(8.dp)).padding(12.dp),
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(12.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -231,7 +229,7 @@ private fun Timetable(monday: LocalDate, today: LocalDate, sessions: List<Sessio
 private fun BlockView(block: Block, modifier: Modifier, onClick: () -> Unit) {
     // 이름을 쓴 수업은 이름마다, 아니면 수강생마다 같은 색.
     val key = if (block.name.isEmpty()) block.students.first().id.toInt() else block.name.hashCode()
-    val color = if (block.off) MaterialTheme.colorScheme.surfaceContainerHighest else BLOCKS[Math.floorMod(key, BLOCKS.size)]
+    val color = if (block.off) MaterialTheme.colorScheme.surfaceContainerHighest else pigment(key)
     Column(
         modifier.padding(1.dp).clip(RoundedCornerShape(6.dp)).background(color).clickable(onClick = onClick).padding(4.dp),
     ) {
@@ -283,16 +281,25 @@ fun DateTitle(date: LocalDate, today: LocalDate, modifier: Modifier = Modifier) 
     if (near != null) Text(near, Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
 }
 
-/** 수업 한 번을 한 줄로. */
+/** 수업 한 번을 한 줄로. 카드 안에 여러 줄을 넣어 쓴다. */
 @Composable
-fun SessionRow(session: Session, title: String, onClick: () -> Unit = {}, onToggleSkip: (Session) -> Unit) = PaperCard(onClick) {
-    Row(Modifier.padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, textDecoration = session.decoration())
-            Text(session.lesson.time(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        SkipButton(session, onToggleSkip)
+fun SessionRow(
+    session: Session,
+    title: String,
+    modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit = {},
+    onToggleSkip: (Session) -> Unit,
+) = Row(
+    modifier.padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    leading()
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, textDecoration = session.decoration())
+        Text(session.lesson.time(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    SkipButton(session, onToggleSkip)
 }
 
 /** 매주 수업에서 이 날 하루만 쉬게 하거나 되돌린다. */
@@ -301,7 +308,7 @@ private fun SkipButton(session: Session, onToggle: (Session) -> Unit) {
     if (!session.lesson.weekly) return
     TextButton({ onToggle(session) }) {
         Text(
-            if (session.skipped) "휴강 취소" else "휴강",
+            if (session.skipped) "휴강 취소" else "휴강하기",
             color = if (session.skipped) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

@@ -45,14 +45,13 @@ fun FormScreen(app: App, studentId: Long, onBack: () -> Unit) {
         scope.launch { dao.addFormPhotos(studentId, files) }
     }
 
-    Screen("수강신청서", onBack, snackbar) { padding ->
+    Screen("수강신청서", onBack, snackbar, bottomBar = { PhotoBar(picker) }) { padding ->
         val current = item ?: return@Screen
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { PhotoButtons(picker) }
             if (current.formFiles.isEmpty()) {
                 item { Empty("${current.student.name} 님의 종이 신청서를\n사진으로 등록해 주세요.", Modifier.height(240.dp)) }
             }
