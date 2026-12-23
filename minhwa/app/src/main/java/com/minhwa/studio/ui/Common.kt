@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
@@ -58,8 +57,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import com.minhwa.studio.App
@@ -316,7 +313,7 @@ fun PhotoViewer(app: App, name: String, onClose: () -> Unit) = ImageViewer(app.p
 /** 크게 보기. 두 손가락으로 확대하거나 두 번 눌러 확대한다. [image]는 파일이나 비트맵. */
 @Composable
 fun ImageViewer(image: Any, onClose: () -> Unit) =
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+    FullScreenDialog(onClose) { bars ->
         var scale by remember { mutableFloatStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
         Box(
@@ -346,7 +343,7 @@ fun ImageViewer(image: Any, onClose: () -> Unit) =
                     translationY = offset.y
                 },
             )
-            IconButton(onClose, Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(8.dp)) {
+            IconButton(onClose, Modifier.align(Alignment.TopEnd).padding(bars).padding(8.dp)) {
                 Icon(Icons.Default.Close, "닫기", tint = Color.White)
             }
         }

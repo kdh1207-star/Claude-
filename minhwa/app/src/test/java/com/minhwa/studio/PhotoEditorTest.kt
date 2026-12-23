@@ -13,6 +13,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.minhwa.studio.data.Crop
 import com.minhwa.studio.data.CropHandle
@@ -93,6 +97,40 @@ class PhotoEditorTest {
         assertEquals(Crop(.5f, .5f, 1f, 1f), Crop(.25f, .25f, .75f, .75f).drag(CropHandle(0, 0), 9f, 9f))
     }
 
+    /** 갤럭시 3버튼(48dp)이 있는 폰에서 편집 도구가 그 자리를 비켜난다 */
+    @Test fun controlsStayAboveNavigationButtons() {
+        val density = rule.activity.resources.displayMetrics.density
+        val nav = (48 * density).toInt()
+        rule.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(rule.activity.window, false) }
+        rule.setContent {
+            StudioTheme { PhotoEditor("사진 편집", "a", { sample() }, false, "다음", {}, {}, {}) }
+        }
+        rule.runOnUiThread {
+            val type = WindowInsetsCompat.Type.navigationBars()
+            val insets = WindowInsetsCompat.Builder().setInsets(type, Insets.of(0, 0, 0, nav))
+                .setInsetsIgnoringVisibility(type, Insets.of(0, 0, 0, nav)).build()
+            ViewCompat.dispatchApplyWindowInsets(rule.activity.findViewById(android.R.id.content), insets)
+        }
+        rule.waitForIdle()
+        val window = ShadowDialog.getLatestDialog().window!!
+        val limit = window.decorView.height - nav
+        for (label in listOf("90° 회전", "나머지는 편집 없이 모두 등록")) {
+            assertTrue(label, rule.onNodeWithText(label).fetchSemanticsNode().boundsInRoot.bottom <= limit)
+        }
+        // 눈금자는 버튼 자리에서 넉넉히 떨어져 있어야 한다.
+        val ruler = rule.onNodeWithContentDescription("각도 조절").fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("$ruler", ruler <= limit - 100 * density)
+        shot("9-editor-nav")
+    }
+
+    private fun shot(name: String) {
+        val dir = System.getProperty("shotDir") ?: return
+        val view = ShadowDialog.getLatestDialog().window!!.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bmp)) }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun editorControlsWork() {
         var result: PhotoEdit? = null
         rule.setContent {
@@ -109,12 +147,7 @@ class PhotoEditorTest {
         }
         rule.onNodeWithContentDescription("각도 조절").performTouchInput { swipe(center, center - Offset(90 * density, 0f), 300) }
         rule.onNodeWithText("좌우 반전").performClick()
-        System.getProperty("shotDir")?.let { dir ->
-            val view = ShadowDialog.getLatestDialog().window!!.decorView
-            val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            rule.runOnUiThread { view.draw(Canvas(bmp)) }
-            File(dir, "9-editor.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
+        shot("9-editor")
         rule.onNodeWithText("다음").performClick()
         val e = result!!
         assertTrue("$e", e.mirrored && e.angle in -11f..-7f)

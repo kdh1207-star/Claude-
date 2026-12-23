@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,8 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.minhwa.studio.data.Crop
 import com.minhwa.studio.data.CropHandle
 import com.minhwa.studio.data.PhotoEdit
@@ -89,8 +86,8 @@ fun PhotoEditor(
         if (value == null) onCancel()
     }
 
-    Dialog({ leaving = true }, DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Column(Modifier.fillMaxSize().background(Dark).systemBarsPadding()) {
+    FullScreenDialog({ leaving = true }) { bars ->
+        Column(Modifier.fillMaxSize().background(Dark).padding(bars).padding(bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 EditorButton("취소", !busy) { leaving = true }
                 Text(title, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
