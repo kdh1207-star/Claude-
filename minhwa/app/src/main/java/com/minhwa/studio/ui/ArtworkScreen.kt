@@ -115,12 +115,7 @@ private fun ArtworkEditor(app: App, original: ArtworkWithPhotos, onBack: () -> U
                                 Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)).clickable { viewing = name },
                                 contentScale = ContentScale.Crop,
                             )
-                            FilledIconButton(
-                                { files = ArrayList(files - name) },
-                                Modifier.align(Alignment.TopEnd).padding(4.dp),
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(alpha = .55f), Color.White),
-                            ) { Icon(Icons.Default.Close, "사진 빼기") }
+                            RemovePhotoButton("사진 빼기", Modifier.align(Alignment.TopEnd)) { files = ArrayList(files - name) }
                         }
                     }
                 }
@@ -151,11 +146,19 @@ private fun ArtworkEditor(app: App, original: ArtworkWithPhotos, onBack: () -> U
 }
 
 @Composable
-fun PhotoButtons(picker: PhotoPicker, enabled: Boolean = true) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+fun PhotoButtons(picker: PhotoPicker) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     val modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-    OutlinedButton(picker.camera, modifier, enabled) { Text("사진 찍기") }
-    OutlinedButton(picker.gallery, modifier, enabled) { Text("앨범에서 선택") }
+    OutlinedButton(picker.camera, modifier) { Text("사진 찍기") }
+    OutlinedButton(picker.gallery, modifier) { Text("앨범에서 선택") }
 }
+
+@Composable
+fun RemovePhotoButton(label: String, modifier: Modifier, onClick: () -> Unit) = FilledIconButton(
+    onClick,
+    modifier.padding(4.dp),
+    shape = CircleShape,
+    colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(alpha = .55f), Color.White),
+) { Icon(Icons.Default.Close, label) }
 
 @Composable
 fun SaveBar(enabled: Boolean, onSave: () -> Unit) = Surface {

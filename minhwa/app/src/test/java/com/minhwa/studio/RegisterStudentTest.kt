@@ -81,9 +81,9 @@ class RegisterStudentTest {
             dialog.shot("0-register")
             dialog.click("저장")
             screen.node("홍길동")
-            screen.node("신청서 작성")
+            screen.node("신청서 등록")
             screen.shot("1-list")
-            val saved = runBlocking { dao.students().first() }.single()
+            val saved = runBlocking { dao.students().first() }.single().student
             assertEquals("홍길동" to LocalDate.now(), saved.name to saved.startDate)
         }
     }

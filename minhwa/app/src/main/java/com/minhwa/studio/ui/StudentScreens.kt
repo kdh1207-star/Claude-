@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -51,11 +50,12 @@ import com.minhwa.studio.App
 import com.minhwa.studio.data.Artwork
 import com.minhwa.studio.data.ArtworkWithPhotos
 import com.minhwa.studio.data.Student
+import com.minhwa.studio.data.StudentWithForms
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Unit, onSettings: () -> Unit) {
+fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Unit) {
     val dao = app.db.dao()
     val students by remember { dao.students() }.collectAsStateWithLifecycle(null)
     val scope = rememberMainScope()
@@ -63,7 +63,6 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
 
     Screen(
         title = "민화교실",
-        actions = { IconButton(onSettings) { Icon(Icons.Default.Settings, "설정") } },
         fab = {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
@@ -84,7 +83,9 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { Text("수강생 ${list.size}명", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(list, key = { it.id }) { s -> StudentRow(s, { onStudent(s.id) }, { onForm(s.id) }) }
+            items(list, key = { it.student.id }) { s ->
+                StudentRow(s, { onStudent(s.student.id) }, { onForm(s.student.id) })
+            }
         }
     }
 
@@ -97,28 +98,28 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
 }
 
 @Composable
-private fun StudentRow(student: Student, onOpen: () -> Unit, onForm: () -> Unit) = PaperCard(onOpen) {
+private fun StudentRow(item: StudentWithForms, onOpen: () -> Unit, onForm: () -> Unit) = PaperCard(onOpen) {
     Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(student.name, style = MaterialTheme.typography.titleMedium)
+            Text(item.student.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                "${student.startDate.pretty()} 시작",
+                "${item.student.startDate.pretty()} 시작",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.width(8.dp))
-        FormButton(student, onForm)
+        FormButton(item.forms.isNotEmpty(), onForm)
     }
 }
 
-/** 신청서를 이미 작성했으면 채워진 버튼, 아직이면 테두리 버튼. */
+/** 신청서를 이미 등록했으면 채워진 버튼, 아직이면 테두리 버튼. */
 @Composable
-private fun FormButton(student: Student, onClick: () -> Unit) {
+private fun FormButton(registered: Boolean, onClick: () -> Unit) {
     val padding = PaddingValues(horizontal = 14.dp)
     val modifier = Modifier.heightIn(min = 48.dp)
-    if (student.hasForm) Button(onClick, modifier, contentPadding = padding) { Text("수강신청서") }
-    else OutlinedButton(onClick, modifier, contentPadding = padding) { Text("신청서 작성") }
+    if (registered) Button(onClick, modifier, contentPadding = padding) { Text("수강신청서") }
+    else OutlinedButton(onClick, modifier, contentPadding = padding) { Text("신청서 등록") }
 }
 
 @Composable
@@ -150,7 +151,7 @@ private fun StudentDialog(
 @Composable
 fun StudentScreen(app: App, id: Long, onBack: () -> Unit, onForm: () -> Unit, onArtwork: (Long) -> Unit) {
     val dao = app.db.dao()
-    val student by remember(id) { dao.student(id) }.collectAsStateWithLifecycle(null)
+    val item by remember(id) { dao.student(id) }.collectAsStateWithLifecycle(null)
     val artworks by remember(id) { dao.artworks(id) }.collectAsStateWithLifecycle(null)
     val scope = rememberMainScope()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -172,7 +173,7 @@ fun StudentScreen(app: App, id: Long, onBack: () -> Unit, onForm: () -> Unit, on
             )
         },
     ) { padding ->
-        val s = student ?: return@Screen
+        val s = item?.student ?: return@Screen
         val works = artworks ?: return@Screen
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -185,7 +186,7 @@ fun StudentScreen(app: App, id: Long, onBack: () -> Unit, onForm: () -> Unit, on
                         Text(s.name, style = MaterialTheme.typography.headlineSmall)
                         Text("${s.startDate.pretty()} 시작", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    FormButton(s, onForm)
+                    FormButton(item?.forms.orEmpty().isNotEmpty(), onForm)
                 }
                 Spacer(Modifier.height(16.dp))
                 Text("작품 ${works.size}점", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
@@ -195,7 +196,7 @@ fun StudentScreen(app: App, id: Long, onBack: () -> Unit, onForm: () -> Unit, on
         }
     }
 
-    val s = student ?: return
+    val s = item?.student ?: return
     if (editing) {
         StudentDialog("수강생 정보 수정", s.name, s.startDate, { editing = false }) { name, date ->
             editing = false
@@ -256,7 +257,7 @@ private fun PaperCard(onClick: () -> Unit, content: @Composable () -> Unit) = Ca
 ) { Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) { content() } }
 
 @Composable
-private fun Empty(text: String, modifier: Modifier = Modifier) =
+fun Empty(text: String, modifier: Modifier = Modifier) =
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

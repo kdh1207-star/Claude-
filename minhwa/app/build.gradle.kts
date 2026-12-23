@@ -20,8 +20,8 @@ android {
         applicationId = "com.minhwa.studio"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -61,6 +61,9 @@ android {
 // DB 구조 기록. 나중에 항목을 추가할 때 기존 데이터를 유지하는 마이그레이션에 필요하다.
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
+// 두 빌드가 같은 구조 파일을 동시에 쓰면 깨지므로 차례로 실행한다.
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach { mustRunAfter("kspDebugKotlin") }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.core:core-ktx:1.15.0")
@@ -78,7 +81,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

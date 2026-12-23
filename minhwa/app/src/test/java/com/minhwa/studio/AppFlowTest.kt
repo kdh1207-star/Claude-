@@ -1,31 +1,24 @@
 package com.minhwa.studio
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.minhwa.studio.data.Artwork
-import com.minhwa.studio.data.FormReader
 import com.minhwa.studio.data.Student
-import com.minhwa.studio.ui.ThousandsSeparator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,25 +56,22 @@ class AppFlowTest {
         return runBlocking { app.photos.import(Uri.fromFile(file)) }
     }
 
-    /** 신청서를 직접 적어 저장한다 */
-    @Test fun writesAndSavesForm() {
-        runBlocking { dao.addStudent(Student(name = "홍길동", startDate = LocalDate.of(2026, 12, 23))) }
-        waitFor("신청서 작성")
-
-        rule.onNodeWithText("신청서 작성").performClick()
-        waitFor("납부내역")
-        rule.onNodeWithText("홍길동").assertIsDisplayed()
-        rule.onNodeWithText("교육비").performScrollTo().performTextInput("150000")
-        rule.onNodeWithText("150,000").assertIsDisplayed()
-        rule.onNodeWithText("현금").performScrollTo().performClick()
+    /** 신청서 사진은 최근 것이 위에 보이고 지울 수 있다 */
+    @Test fun formPhotosNewestFirstAndDelete() {
+        val (old, new) = samplePhoto(Color.GRAY) to samplePhoto(Color.LTGRAY)
+        val id = runBlocking { dao.addStudent(Student(name = "홍길동", startDate = LocalDate.of(2026, 12, 23))) }
+        waitFor("신청서 등록")
+        rule.onNodeWithText("신청서 등록").performClick()
+        waitFor("사진으로 등록해 주세요")
+        shot("2-form-empty")
+        runBlocking { dao.addFormPhotos(id, listOf(old)); dao.addFormPhotos(id, listOf(new)) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("신청서 사진 삭제").fetchSemanticsNodes().size == 2 }
         shot("2-form")
-        rule.onNodeWithText("저장").performClick()
+        rule.onAllNodesWithContentDescription("신청서 사진 삭제")[0].performClick()
+        rule.onNodeWithText("삭제").performClick()
+        rule.waitUntil(5_000) { runBlocking { dao.usedFiles() } == listOf(old) }
+        rule.onNodeWithContentDescription("뒤로").performClick()
         waitFor("수강신청서")
-        rule.waitUntil(5_000) { runBlocking { dao.students().first() }.single().hasForm }
-        assertEquals(
-            mapOf("name" to "홍길동", "tuition" to "150000", "payment" to "현금"),
-            runBlocking { dao.students().first() }.single().form,
-        )
     }
 
     /** 작품은 최신순으로 보이고 수정과 삭제가 된다 */
@@ -118,63 +108,10 @@ class AppFlowTest {
         assertEquals(emptyList<String>(), runBlocking { dao.usedFiles() })
     }
 
-    /** 사진은 2048 이하로 줄여 저장하고 키가 없으면 안내한다 */
-    @Test fun photoDownscaledAndMissingKeyPrompts() {
-        val name = samplePhoto(Color.LTGRAY)
-        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeFile(app.photos.file(name).path, opts)
+    /** 사진은 긴 변 2048 이하로 줄여 저장한다 */
+    @Test fun photoDownscaled() {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(app.photos.file(samplePhoto(Color.LTGRAY)).path, opts)
         assertEquals(2048 to 1024, opts.outWidth to opts.outHeight)
-
-        runBlocking {
-            val id = dao.addStudent(Student(name = "이사군", startDate = LocalDate.of(2026, 12, 1)))
-            dao.updateForm(id, mapOf("name" to "이사군"), name)
-        }
-        waitFor("이사군")
-        rule.onNodeWithText("수강신청서").performClick()
-        waitFor("사진 읽어서 칸 채우기")
-        rule.onNodeWithText("사진 읽어서 칸 채우기").performClick()
-        waitFor("API 키가 필요해요")
-        rule.onNodeWithText("설정 열기").performClick()
-        waitFor("Claude API 키")
-        shot("5-settings")
-    }
-
-    /** AI 결과는 빈칸을 채우고 다른 값은 물어본다 */
-    @Test fun aiFillsBlanksAndAsksOnConflict() {
-        app.settings.apiKey = "test"
-        val answer = JSONObject(mapOf("name" to "박사군", "course" to "민화", "payment" to "카드", "applyDate" to "2026-11-30", "tuition" to "150000"))
-        val body = JSONObject().put("stop_reason", "end_turn").put(
-            "content", JSONArray().put(JSONObject().put("type", "text").put("text", answer.toString())),
-        ).toString()
-        val server = MockWebServer().apply { enqueue(MockResponse().setBody(body)); start() }
-        app.formReader = FormReader("http://127.0.0.1:${server.port}")
-        runBlocking {
-            val id = dao.addStudent(Student(name = "박사근", startDate = LocalDate.of(2026, 12, 1)))
-            dao.updateForm(id, mapOf("name" to "박사근"), samplePhoto(Color.LTGRAY))
-        }
-        waitFor("박사근")
-        rule.onNodeWithText("수강신청서").performClick()
-        waitFor("사진 읽어서 칸 채우기")
-        rule.onNodeWithText("사진 읽어서 칸 채우기").performClick()
-        waitFor("이미 적힌 내용과 달라요")
-        rule.onNodeWithText("사진 내용으로").performClick()
-        rule.onNodeWithText("성명").performScrollTo()
-        rule.onNodeWithText("박사군").assertIsDisplayed()
-        shot("6-ai")
-        rule.onNodeWithText("신청일").performScrollTo()
-        rule.onNodeWithText("2026.11.30").assertIsDisplayed()
-        shot("7-ai-bottom")
-        rule.onNodeWithText("저장").performClick()
-        rule.waitUntil(5_000) { runBlocking { dao.students().first() }.single().form["payment"] == "카드" }
-        server.shutdown()
-    }
-
-    /** 천 단위 쉼표 커서 위치가 양방향으로 맞는다 */
-    @Test fun thousandsSeparatorOffsets() {
-        for (n in 0..9) {
-            val t = ThousandsSeparator.filter(AnnotatedString("123456789".take(n)))
-            for (i in 0..n) assertEquals(i, t.offsetMapping.transformedToOriginal(t.offsetMapping.originalToTransformed(i)))
-            assertEquals(t.text.length, t.offsetMapping.originalToTransformed(n))
-        }
     }
 }

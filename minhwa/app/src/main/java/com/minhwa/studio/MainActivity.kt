@@ -16,7 +16,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.minhwa.studio.ui.ArtworkScreen
 import com.minhwa.studio.ui.FormScreen
-import com.minhwa.studio.ui.SettingsScreen
 import com.minhwa.studio.ui.StudentListScreen
 import com.minhwa.studio.ui.StudentScreen
 import com.minhwa.studio.ui.StudioTheme
@@ -52,7 +51,6 @@ private fun Navigation(app: App) {
                 app,
                 onStudent = { entry.once { nav.navigate("student/$it") } },
                 onForm = { entry.once { nav.navigate("form/$it") } },
-                onSettings = { entry.once { nav.navigate("settings") } },
             )
         }
         composable("student/{id}", studentArg) { entry ->
@@ -65,11 +63,7 @@ private fun Navigation(app: App) {
             )
         }
         composable("form/{id}", studentArg) { entry ->
-            FormScreen(
-                app, entry.id("id"),
-                onBack = { entry.once { nav.popBackStack() } },
-                onSettings = { entry.once { nav.navigate("settings") } },
-            )
+            FormScreen(app, entry.id("id")) { entry.once { nav.popBackStack() } }
         }
         composable(
             "artwork/{studentId}/{artworkId}",
@@ -77,6 +71,5 @@ private fun Navigation(app: App) {
         ) { entry ->
             ArtworkScreen(app, entry.id("studentId"), entry.id("artworkId")) { entry.once { nav.popBackStack() } }
         }
-        composable("settings") { entry -> SettingsScreen(app) { entry.once { nav.popBackStack() } } }
     }
 }

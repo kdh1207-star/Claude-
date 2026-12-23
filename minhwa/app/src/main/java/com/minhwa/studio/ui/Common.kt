@@ -25,13 +25,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -127,8 +125,6 @@ fun DateField(
     modifier: Modifier = Modifier,
     clearable: Boolean = true,
     error: String? = null,
-    supporting: String? = null,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(modifier) {
@@ -138,9 +134,8 @@ fun DateField(
             readOnly = true,
             singleLine = true,
             isError = error != null,
-            supportingText = (error ?: supporting)?.let { { Text(it) } },
+            supportingText = error?.let { { Text(it) } },
             label = { Text(label) },
-            colors = colors,
             trailingIcon = { if (value == null || !clearable) Icon(Icons.Default.DateRange, null) },
             modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false },
         )

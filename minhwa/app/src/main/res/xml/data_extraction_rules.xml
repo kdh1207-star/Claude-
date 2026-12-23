@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 클라우드 백업(25MB 제한)은 DB만, 새 폰으로 직접 옮길 때는 사진까지. API 키는 둘 다 제외된다. -->
+<!-- 클라우드 백업(25MB 제한)은 DB만, 새 폰으로 직접 옮길 때는 사진까지. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="." />
