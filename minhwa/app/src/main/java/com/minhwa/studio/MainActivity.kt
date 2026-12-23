@@ -137,8 +137,8 @@ private fun Navigation(app: App) {
 }
 
 private enum class MainTab(val route: String, val label: String, val icon: ImageVector) {
-    STUDENTS("students", "수강생", Icons.Default.Person),
     CURRICULUM("curriculum", "커리큘럼", Icons.AutoMirrored.Filled.List),
+    STUDENTS("students", "수강생 관리", Icons.Default.Person),
     SCHEDULE("schedule", "수업 일정", Icons.Default.DateRange),
     PREP("prep", "준비물", Icons.Default.CheckCircle),
 }

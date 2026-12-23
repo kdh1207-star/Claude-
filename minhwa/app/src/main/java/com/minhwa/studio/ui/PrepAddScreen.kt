@@ -87,7 +87,7 @@ fun StudentField(app: App, id: Long, onPick: (Long) -> Unit) {
         onDismissRequest = { open = false },
         title = { Text("누구 것인가요?") },
         text = {
-            if (students.isEmpty()) Text("등록된 수강생이 없어요. 수강생 탭에서 먼저 등록해 주세요.")
+            if (students.isEmpty()) Text("등록된 수강생이 없어요. 수강생 관리 탭에서 먼저 등록해 주세요.")
             LazyColumn {
                 items(students, key = { it.id }) { s ->
                     Column(Modifier.fillMaxWidth().clickable { onPick(s.id); open = false }.padding(vertical = 10.dp)) {
