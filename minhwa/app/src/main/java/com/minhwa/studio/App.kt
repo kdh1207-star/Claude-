@@ -2,11 +2,16 @@ package com.minhwa.studio
 
 import android.app.Application
 import com.minhwa.studio.data.AppDb
+import com.minhwa.studio.data.Curriculum
 import com.minhwa.studio.data.Photos
 
 class App : Application() {
     val db by lazy { AppDb.open(this) }
     val photos by lazy { Photos(this) }
+    val curriculum by lazy { Curriculum(this) }
+
+    /** 화면 표시 방식처럼 잃어버려도 되는 설정. */
+    val uiPrefs by lazy { getSharedPreferences("ui", MODE_PRIVATE) }
 
     override fun onCreate() {
         super.onCreate()

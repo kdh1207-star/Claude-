@@ -2,7 +2,7 @@ package com.minhwa.studio.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,13 +57,15 @@ fun FormScreen(app: App, studentId: Long, onBack: () -> Unit) {
                 item { Empty("${current.student.name} 님의 종이 신청서를\n사진으로 등록해 주세요.", Modifier.height(240.dp)) }
             }
             items(current.formFiles, key = { it }) { name ->
-                Box {
+                Column {
                     AsyncImage(
                         app.photos.file(name), "신청서 사진 크게 보기",
                         Modifier.fillMaxWidth().heightIn(min = 120.dp).clip(RoundedCornerShape(12.dp)).clickable { viewing = name },
                         contentScale = ContentScale.FillWidth,
                     )
-                    RemovePhotoButton("신청서 사진 삭제", Modifier.align(Alignment.TopEnd)) { deleting = name }
+                    TextButton({ deleting = name }, Modifier.align(Alignment.End)) {
+                        Text("사진 삭제", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -69,7 +74,7 @@ fun FormScreen(app: App, studentId: Long, onBack: () -> Unit) {
     viewing?.let { PhotoViewer(app, it) { viewing = null } }
     deleting?.let { name ->
         ConfirmDialog(
-            "이 신청서 사진을 삭제할까요?", "되돌릴 수 없어요.", "삭제",
+            "정말 삭제할까요?", "이 신청서 사진이 지워지고 되돌릴 수 없어요. 다시 보려면 사진을 새로 등록해야 해요.", "삭제",
             onConfirm = {
                 deleting = null
                 scope.launch { dao.deleteFormPhoto(name) }

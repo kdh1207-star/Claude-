@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,8 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,22 +36,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.minhwa.studio.App
-import com.minhwa.studio.data.Artwork
-import com.minhwa.studio.data.ArtworkWithPhotos
 import com.minhwa.studio.data.Student
 import com.minhwa.studio.data.StudentWithForms
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Unit) {
+fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Unit, tabs: @Composable () -> Unit) {
     val dao = app.db.dao()
     val students by remember { dao.students() }.collectAsStateWithLifecycle(null)
     val scope = rememberMainScope()
@@ -63,6 +54,7 @@ fun StudentListScreen(app: App, onStudent: (Long) -> Unit, onForm: (Long) -> Uni
 
     Screen(
         title = "민화교실",
+        bottomBar = tabs,
         fab = {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
@@ -115,7 +107,7 @@ private fun StudentRow(item: StudentWithForms, onOpen: () -> Unit, onForm: () ->
 
 /** 신청서를 이미 등록했으면 채워진 버튼, 아직이면 테두리 버튼. */
 @Composable
-private fun FormButton(registered: Boolean, onClick: () -> Unit) {
+fun FormButton(registered: Boolean, onClick: () -> Unit) {
     val padding = PaddingValues(horizontal = 14.dp)
     val modifier = Modifier.heightIn(min = 48.dp)
     if (registered) Button(onClick, modifier, contentPadding = padding) { Text("수강신청서") }
@@ -123,7 +115,7 @@ private fun FormButton(registered: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StudentDialog(
+fun StudentDialog(
     title: String,
     initialName: String,
     initialDate: LocalDate,
@@ -149,108 +141,7 @@ private fun StudentDialog(
 }
 
 @Composable
-fun StudentScreen(app: App, id: Long, onBack: () -> Unit, onForm: () -> Unit, onArtwork: (Long) -> Unit) {
-    val dao = app.db.dao()
-    val item by remember(id) { dao.student(id) }.collectAsStateWithLifecycle(null)
-    val artworks by remember(id) { dao.artworks(id) }.collectAsStateWithLifecycle(null)
-    val scope = rememberMainScope()
-    var editing by rememberSaveable { mutableStateOf(false) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
-
-    Screen(
-        title = "",
-        onBack = onBack,
-        actions = {
-            IconButton({ editing = true }) { Icon(Icons.Default.Edit, "이름·시작일 수정") }
-            IconButton({ deleting = true }) { Icon(Icons.Default.Delete, "수강생 삭제") }
-        },
-        fab = {
-            ExtendedFloatingActionButton(
-                onClick = { onArtwork(0) },
-                icon = { Icon(Icons.Default.Add, "작품 추가") },
-                text = { Text("작품 추가") },
-                containerColor = MaterialTheme.colorScheme.primary,
-            )
-        },
-    ) { padding ->
-        val s = item?.student ?: return@Screen
-        val works = artworks ?: return@Screen
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.name, style = MaterialTheme.typography.headlineSmall)
-                        Text("${s.startDate.pretty()} 시작", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    FormButton(item?.forms.orEmpty().isNotEmpty(), onForm)
-                }
-                Spacer(Modifier.height(16.dp))
-                Text("작품 ${works.size}점", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
-            }
-            if (works.isEmpty()) item { Empty("아직 등록된 작품이 없어요.", Modifier.height(200.dp)) }
-            items(works, key = { it.artwork.id }) { w -> ArtworkCard(app, w) { onArtwork(w.artwork.id) } }
-        }
-    }
-
-    val s = item?.student ?: return
-    if (editing) {
-        StudentDialog("수강생 정보 수정", s.name, s.startDate, { editing = false }) { name, date ->
-            editing = false
-            scope.launch { dao.updateStudent(id, name, date) }
-        }
-    }
-    if (deleting) {
-        ConfirmDialog(
-            title = "${s.name} 님을 삭제할까요?",
-            text = "수강신청서와 작품 기록, 사진이 모두 지워지고 되돌릴 수 없어요.",
-            confirm = "삭제",
-            onConfirm = {
-                deleting = false
-                scope.launch {
-                    dao.deleteStudent(id)
-                    onBack()
-                }
-            },
-            onDismiss = { deleting = false },
-        )
-    }
-}
-
-@Composable
-private fun ArtworkCard(app: App, item: ArtworkWithPhotos, onClick: () -> Unit) = PaperCard(onClick) {
-    val art = item.artwork
-    item.files.firstOrNull()?.let {
-        AsyncImage(
-            app.photos.file(it), "${art.title} 사진",
-            Modifier.fillMaxWidth().aspectRatio(4f / 3),
-            contentScale = ContentScale.Crop,
-        )
-    }
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Text(art.title, style = MaterialTheme.typography.titleMedium)
-        val extra = if (item.files.size > 1) " · 사진 ${item.files.size}장" else ""
-        Text(art.period() + extra, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (art.memo.isNotBlank()) {
-            Text(
-                art.memo, Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-fun Artwork.period(): String = when {
-    endDate != null -> "${startDate?.pretty().orEmpty()} ~ ${endDate.pretty()}".trim()
-    startDate != null -> "${startDate.pretty()} ~ 진행 중"
-    else -> "날짜 미입력"
-}
-
-@Composable
-private fun PaperCard(onClick: () -> Unit, content: @Composable () -> Unit) = Card(
+fun PaperCard(onClick: () -> Unit, content: @Composable () -> Unit) = Card(
     Modifier.fillMaxWidth(),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     border = CardDefaults.outlinedCardBorder(),

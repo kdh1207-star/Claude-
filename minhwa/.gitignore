@@ -1,2 +1,4 @@
 # 서명 키는 저장소에 올리지 않는다
 /signing/
+# 커리큘럼(교육비 포함)은 공개 저장소에 올리지 않는다. 없으면 앱에서 파일을 올리라고 안내한다.
+/app/src/main/assets/curriculum.pdf
